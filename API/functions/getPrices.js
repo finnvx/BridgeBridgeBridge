@@ -75,8 +75,9 @@ function namesForId(id, itemNames) {
     return [itemNames[id]];
   }
 
-  // ENCHANTMENT_ULTIMATE_WISE_5 -> "Ultimate Wise 5" (also findable as "Ultimate Wise V")
-  const book = id.match(/^ENCHANTMENT_(ULTIMATE_)?(.+)_(\d+)$/);
+  // ENCHANTMENT_ULTIMATE_WISE_5 -> "Ultimate Wise 5" (also findable as "Ultimate Wise V").
+  // Reworked enchantments get a new id with "_NEW" (ENCHANTMENT_LOOTING_NEW_7 = Looting 7).
+  const book = id.match(/^ENCHANTMENT_(ULTIMATE_)?(.+?)(?:_NEW)?_(\d+)$/);
   if (book) {
     const name = titleCase(`${book[1] ? "ultimate " : ""}${book[2]}`);
     const level = Number(book[3]);
@@ -112,7 +113,9 @@ async function findItem(query) {
   const matches = [];
 
   for (const id of ids) {
-    const hasPrice = bazaar[id] !== undefined || lowestBins[id] !== undefined;
+    // Removed items stay in the bazaar API with empty order books (old Looting, Luck, Chance), so they count as unpriced.
+    const product = bazaar[id];
+    const hasPrice = (product !== undefined && (product.buy_summary?.length > 0 || product.sell_summary?.length > 0)) || lowestBins[id] !== undefined;
     const names = namesForId(id, itemNames);
 
     for (const name of [...names, id.replace(/[_-]+/g, " ")]) {
@@ -164,7 +167,8 @@ async function findItem(query) {
  */
 async function getBazaarPrice(id) {
   const product = (await getBazaar())[id];
-  if (!product) {
+  // No orders at all: the item was removed (old Looting, Luck, Chance) or nobody trades it.
+  if (!product || (!product.buy_summary?.length && !product.sell_summary?.length)) {
     return null;
   }
 

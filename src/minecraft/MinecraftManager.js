@@ -389,7 +389,7 @@ class MinecraftManager extends CommunicationBridge {
       host: "mc.hypixel.net",
       port: 25565,
       auth: "microsoft",
-      version: "26.1.2",
+      version: "26.2",
       profilesFolder: "./auth-cache",
       plugins: {
         blocks: false,

@@ -5,7 +5,6 @@
 // Remove this script (and the postinstall entry) once a minecraft-data release lists 26.2.
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
 
 const VERSION = "26.2";
 // Pinned commit of the pc_26_2 branch, so an install always gets the same files.
@@ -45,10 +44,28 @@ async function main() {
     await download(file, dataDir);
   }
 
+  // minecraft-data loads versions through its generated data.js. Its own generator (bin/generate_data.js)
+  // parses every JSON file of every version and runs out of memory on the 512 MB droplet, so the 26.2
+  // block is added the same way the generator writes it.
+  const dataFile = path.join(root, "data.js");
+  const data = fs.readFileSync(dataFile, "utf8");
+  if (!data.includes(`'${VERSION}': {`)) {
+    const lines = Object.entries(entry).map(([key, folder]) =>
+      key === "proto"
+        ? `      proto: __dirname + '/minecraft-data/data/${folder}/proto.yml'`
+        : `      get ${key} () { return require("./minecraft-data/data/${folder}/${key}.json") }`
+    );
+    const pcEnd = data.indexOf("\n  },\n  'bedrock': {");
+    if (pcEnd === -1) {
+      throw new Error("unexpected data.js layout");
+    }
+    const block = `,\n    '${VERSION}': {\n${lines.join(",\n")}\n    }`;
+    fs.writeFileSync(dataFile, data.slice(0, pcEnd) + block + data.slice(pcEnd));
+  }
+
+  // Last, so a failed run is retried on the next install.
   dataPaths.pc[VERSION] = entry;
   fs.writeFileSync(pathsFile, JSON.stringify(dataPaths, null, 2));
-  // minecraft-data loads versions through its generated data.js.
-  execFileSync(process.execPath, [path.join(root, "bin", "generate_data.js")], { stdio: "inherit" });
   console.log(`minecraft-data: added ${VERSION}`);
 }
 

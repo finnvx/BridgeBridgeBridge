@@ -126,11 +126,7 @@ class warpoutCommand extends minecraftCommand {
       const packetListener = (data, meta) => {
         const packetName = meta?.name;
 
-        if (
-          packetName === "resource_pack_send" ||
-          packetName === "add_resource_pack" ||
-          packetName === "resource_pack_push"
-        ) {
+        if (packetName === "resource_pack_send" || packetName === "add_resource_pack" || packetName === "resource_pack_push") {
           sawResourcePack = true;
         }
 
@@ -193,6 +189,46 @@ class warpoutCommand extends minecraftCommand {
         bot._client.on("packet", packetListener);
       }
     });
+  }
+
+  /**
+   * Disbands the party and waits until Hypixel confirms it. Right after a warp Hypixel often answers
+   * "Woah slow down" or "This command is on cooldown" and drops the command, which left players in the bot's party.
+   * @param {(command: string) => boolean} safeChat
+   */
+  async disbandParty(safeChat) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await delay(attempt === 0 ? 1200 : 2500);
+
+      const result = await new Promise((resolve) => {
+        const listener = (message) => {
+          message = message.toString();
+          if (message.includes("disbanded the party") || message.includes("You are not in a party") || message.includes("The party was disbanded")) {
+            done("ok");
+          } else if (message.includes("too fast") || message.includes("slow down") || message.includes("on cooldown")) {
+            done("retry");
+          }
+        };
+        const done = (value) => {
+          clearTimeout(timeout);
+          bot.removeListener("message", listener);
+          resolve(value);
+        };
+        const timeout = setTimeout(() => done("retry"), 4000);
+
+        bot.on("message", listener);
+        if (!safeChat("/p disband")) {
+          done("failed");
+        }
+      });
+
+      if (result !== "retry") {
+        return result === "ok";
+      }
+    }
+
+    console.log("Minecraft > Could not disband the party after a warp.");
+    return false;
   }
 
   /**
@@ -308,15 +344,11 @@ class warpoutCommand extends minecraftCommand {
           safeSend(`Partying ${user}...`);
         } else if (message.includes(" joined the party.")) {
           safeChat("/p warp");
-        } else if (
-          message.includes("warped to your server") ||
-          message.includes("You summoned") ||
-          message.includes("joined the lobby!")
-        ) {
+        } else if (message.includes("warped to your server") || message.includes("You summoned") || message.includes("joined the lobby!")) {
           bot.removeListener("message", warpoutListener);
           this.isOnCooldown = false;
           safeSend(`Successfully warped ${user}!`);
-          safeChat("/p disband");
+          await this.disbandParty(safeChat);
           await delay(1500);
           safeChat("/limbo");
         } else if (message.includes(" cannot warp from Limbo")) {

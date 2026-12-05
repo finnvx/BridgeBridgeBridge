@@ -11,6 +11,19 @@ const messages = require("../../../messages.json");
 const config = require("../../../config.json");
 const { readFileSync } = require("fs");
 
+/** Removes the lines of Hypixel's Discord link warning from a chat message (plain or with § codes). */
+function withoutDiscordWarning(text) {
+  if (!text.includes("Please be mindful of Discord links")) {
+    return text;
+  }
+
+  return text
+    .split("\n")
+    .filter((line) => !line.replace(/§./g, "").trim().startsWith("Please be mindful of Discord links"))
+    .join("\n")
+    .replace(/(?:§.)+$/, "");
+}
+
 class StateHandler extends eventHandler {
   constructor(minecraft, command, discord) {
     super();
@@ -25,8 +38,10 @@ class StateHandler extends eventHandler {
   }
 
   async onMessage(event) {
-    const message = event.toString();
-    const colouredMessage = event.toMotd();
+    // Hypixel appends its "Please be mindful of Discord links" warning to a chat message that mentions Discord,
+    // as a second line of the same message; with it the guild message regex no longer matched and it never reached Discord.
+    const message = withoutDiscordWarning(event.toString());
+    const colouredMessage = withoutDiscordWarning(event.toMotd());
 
     // NOTE: fixes "100/100❤     100/100✎ Mana" spam in the debug channel
     if (message.includes("✎ Mana") && message.includes("❤") && message.includes("/")) {

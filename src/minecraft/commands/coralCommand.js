@@ -1,9 +1,9 @@
 const { getLatestProfile } = require("../../../API/functions/getLatestProfile.js");
 const minecraftCommand = require("../../contracts/minecraftCommand.js");
 
-// "X the Fish" collected for Coral (foraging.fish_family). The game counts 32 of them; Hypixel's item list has
+// "X the Fish" collected for Coral (foraging.fish_family). The game counts 34 of them; Hypixel's item list has
 // a few more "_THE_FISH" items that don't count, so the total is set by hand.
-const TOTAL_FISH = 32;
+const TOTAL_FISH = 34;
 
 class CoralCommand extends minecraftCommand {
   /** @param {import("minecraft-protocol").Client} minecraft */

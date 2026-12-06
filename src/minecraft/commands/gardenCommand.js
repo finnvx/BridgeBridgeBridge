@@ -40,25 +40,28 @@ class GardenCommand extends minecraftCommand {
       }
 
       const crops = gardenData.cropMilesstone;
-      const milestones = [
-        ["Wheat", crops.wheat],
-        ["Carrot", crops.carrot],
-        ["Potato", crops.potato],
-        ["Pumpkin", crops.pumpkin],
-        ["Melon", crops.melon],
-        ["Cane", crops.sugarCane],
-        ["Cocoa", crops.cocoaBeans],
-        ["Cactus", crops.cactus],
-        ["Mushroom", crops.mushroom],
-        ["Wart", crops.netherWart],
-        ["Sunflower", crops.sunflower],
-        ["Moonflower", crops.moonflower],
-        ["Wild Rose", crops.wildRose]
-      ].map(([name, level]) => `${name} ${level.level}`);
+      // one average instead of all 13 crops: with every crop maxed the replies of two players were
+      // nearly the same, and Hypixel refused them as "the same message twice"
+      const levels = [
+        crops.wheat,
+        crops.carrot,
+        crops.potato,
+        crops.pumpkin,
+        crops.melon,
+        crops.sugarCane,
+        crops.cocoaBeans,
+        crops.cactus,
+        crops.mushroom,
+        crops.netherWart,
+        crops.sunflower,
+        crops.moonflower,
+        crops.wildRose
+      ].map((crop) => Number(crop?.level ?? 0));
+      const average = Math.floor((levels.reduce((sum, level) => sum + level, 0) / levels.length) * 100) / 100;
 
       const copper = Number(profile?.garden_player_data?.copper ?? 0).toLocaleString("en-US");
 
-      this.send(`${username}'s Garden ${gardenData.level.level} | Copper: ${copper} | Crop Milestones: ${milestones.join(", ")}`);
+      this.send(`${username}'s Garden ${gardenData.level.level} | Copper: ${copper} | Crop Milestone Average: ${average}`);
     } catch (error) {
       console.log(error);
       this.send(`[ERROR] ${error}`);

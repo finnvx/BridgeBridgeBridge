@@ -82,7 +82,10 @@ class SparklingCommand extends minecraftCommand {
       const found = new Set(safari.discovered_sparkling_critters ?? []);
       const all = new Set([...Object.keys(CRITTERS), ...(safari.discovered_critters ?? []), ...found]);
       const total = Number(safari.total_captured_sparkling_critters ?? 0).toLocaleString("en-US");
-      const missing = [...all].filter((id) => !found.has(id)).map(critterName).sort();
+      const missing = [...all]
+        .filter((id) => !found.has(id))
+        .map(critterName)
+        .sort();
 
       const summary = `${username}'s Sparkling Critters: ${found.size}/${all.size} uniques, ${total} caught`;
 
@@ -102,3 +105,5 @@ class SparklingCommand extends minecraftCommand {
 }
 
 module.exports = SparklingCommand;
+
+module.exports.CRITTERS = CRITTERS;

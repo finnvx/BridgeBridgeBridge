@@ -536,6 +536,17 @@ class MinecraftManager extends CommunicationBridge {
       ) {
         bot.removeListener("message", messageListener);
         successfullySent = true;
+        return;
+      }
+
+      // Hypixel replaces filtered words with stars; the message still went out, but censored
+      if (
+        this.isCensoredEcho(receivedMessage, message) &&
+        (this.chatHandler.isGuildMessage(receivedMessage) || this.chatHandler.isOfficerMessage(receivedMessage))
+      ) {
+        bot.removeListener("message", messageListener);
+        successfullySent = true;
+        discord.react("⚠️").catch(() => {});
       }
     };
 
@@ -551,6 +562,22 @@ class MinecraftManager extends CommunicationBridge {
 
       discord.react("❌");
     }, 3000);
+  }
+
+  /** True if `received` is our `sent` message with some words replaced by "***" (Hypixel's chat filter). */
+  isCensoredEcho(received, sent) {
+    const sentText = sent.trim();
+    const marker = `${this.bot.username}`;
+    const at = received.indexOf(marker);
+    if (at === -1 || !received.includes("*")) return false;
+    // the bot's own line: "Guild > [MVP+] JstBohne [C]: <message>"
+    const body = received.slice(received.indexOf(": ", at) + 2).trim();
+    if (!body.includes("*") || body === sentText) return false;
+    const pattern = body
+      .split(/\*+/)
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".+?");
+    return new RegExp(`^${pattern}$`, "s").test(sentText);
   }
 }
 

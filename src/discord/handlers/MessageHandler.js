@@ -129,8 +129,11 @@ class MessageHandler {
 
       const reference = await message.channel.messages.fetch(message.reference.messageId);
 
-      const discUser = await message.guild.members.fetch(message.mentions.repliedUser.id);
-      const mentionedUserName = discUser.nickname ?? message.mentions.repliedUser.globalName;
+      // Replies to bridged in-game messages point at a webhook, which is no guild member:
+      // fetching it fails, so the reference's own name is used before falling back to the member.
+      const repliedUser = message.mentions.repliedUser ?? reference.author;
+      const discUser = reference.webhookId ? null : await message.guild.members.fetch(repliedUser.id).catch(() => null);
+      const mentionedUserName = discUser?.nickname ?? repliedUser?.globalName ?? repliedUser?.username;
 
       if (config.discord.other.messageMode === "bot" && reference.embed !== null) {
         const name = reference.embeds[0]?.author?.name;

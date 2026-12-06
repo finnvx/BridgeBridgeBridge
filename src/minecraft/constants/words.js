@@ -48,7 +48,6 @@ const words = [
   "ducky",
   "skyhelper",
   "skycrypt",
-  "flexingchimps",
   "fcontop",
   "capturetheflag",
   "survivalgames",

@@ -487,9 +487,13 @@ class MinecraftManager extends CommunicationBridge {
       return this.bot.chat(message);
     }
 
+    // our own word filter censoring something counts as censored too (warning reaction once sent)
+    let censored = false;
     if (config.discord.other.filterMessages) {
       try {
-        message = filter.clean(message);
+        const cleaned = filter.clean(message);
+        censored = cleaned !== message;
+        message = cleaned;
         username = filter.clean(username);
       } catch (error) {
         // Do nothing
@@ -536,6 +540,9 @@ class MinecraftManager extends CommunicationBridge {
       ) {
         bot.removeListener("message", messageListener);
         successfullySent = true;
+        if (censored) {
+          discord.react("⚠️").catch(() => {});
+        }
         return;
       }
 

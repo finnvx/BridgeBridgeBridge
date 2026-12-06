@@ -9,6 +9,20 @@ const config = require("../../config.json");
 const fs = require("fs");
 const { ErrorEmbed } = require("../contracts/embedHandler.js");
 const { linkMentions } = require("./other/mentions.js");
+const { getUUID } = require("../contracts/API/mowojangAPI.js");
+
+// Heads by UUID: mc-heads.net caches name -> player for a long time, so after a name change
+// the new name showed a Steve head. Falls back to the name if the lookup fails.
+async function avatarUrl(username) {
+  const uuid = await getUUID(username).catch(() => null);
+  return `https://www.mc-heads.net/avatar/${uuid ?? username}`;
+}
+
+// Event embeds get "https://mc-heads.net/avatar/<name>" from the chat handler: switch it to the UUID too
+async function headedIcon(icon) {
+  const match = /mc-heads\.net\/avatar\/(\w{1,16})$/.exec(icon ?? "");
+  return match ? avatarUrl(match[1]) : icon;
+}
 
 class DiscordManager extends CommunicationBridge {
   constructor(app) {
@@ -106,7 +120,7 @@ class DiscordManager extends CommunicationBridge {
               },
               author: {
                 name: username,
-                icon_url: `https://www.mc-heads.net/avatar/${username}`
+                icon_url: await avatarUrl(username)
               }
             }
           ]
@@ -137,7 +151,7 @@ class DiscordManager extends CommunicationBridge {
         this.app.discord.webhook.send({
           content: message,
           username: username,
-          avatarURL: `https://www.mc-heads.net/avatar/${username}`
+          avatarURL: await avatarUrl(username)
         });
         break;
 
@@ -209,7 +223,7 @@ class DiscordManager extends CommunicationBridge {
           color: color,
           author: {
             name: title,
-            icon_url: icon
+            icon_url: await headedIcon(icon)
           },
           description: message
         }
@@ -235,7 +249,7 @@ class DiscordManager extends CommunicationBridge {
               timestamp: new Date(),
               author: {
                 name: `${message}`,
-                icon_url: `https://www.mc-heads.net/avatar/${username}`
+                icon_url: await avatarUrl(username)
               }
             }
           ]
@@ -254,7 +268,7 @@ class DiscordManager extends CommunicationBridge {
 
         this.app.discord.webhook.send({
           username: username,
-          avatarURL: `https://www.mc-heads.net/avatar/${username}`,
+          avatarURL: await avatarUrl(username),
           embeds: [
             {
               color: color,

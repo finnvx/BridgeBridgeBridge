@@ -16,6 +16,13 @@ function electionEnd(year) {
   return SKYBLOCK_EPOCH + year * YEAR + (2 * 31 + 26) * DAY;
 }
 
+/** The election booth opens on Late Summer 27 of every year: the next opening after `now`. */
+function nextBoothOpening(now = Date.now()) {
+  const yearStart = SKYBLOCK_EPOCH + Math.floor((now - SKYBLOCK_EPOCH) / YEAR) * YEAR;
+  const opening = yearStart + (5 * 31 + 26) * DAY;
+  return opening > now ? opening : opening + YEAR;
+}
+
 /** "13h 33m 2s" */
 function duration(ms) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -72,7 +79,7 @@ class MayorCommand extends minecraftCommand {
       const endsAt = electionEnd(data.current?.year);
       if (candidates.length === 0 || endsAt <= Date.now()) {
         await delay(1000);
-        return send(`No election is running right now.`);
+        return send(`No election is running right now. Election booth opens in: ${duration(nextBoothOpening() - Date.now())}`);
       }
 
       const totalVotes = candidates.reduce((total, candidate) => total + (candidate.votes || 0), 0) || 1;

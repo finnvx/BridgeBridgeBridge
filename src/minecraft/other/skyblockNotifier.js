@@ -13,10 +13,7 @@ const { getItemName } = require("../../../API/functions/getPrices.js");
 
 const parser = new Rss({ headers: { "User-Agent": "Mozilla/5.0 (compatible; guild-bridge)" } });
 
-const NEWS_FEEDS = [
-  "https://hypixel.net/forums/news-and-announcements.4/index.rss",
-  "https://hypixel.net/forums/skyblock-patch-notes.158/index.rss"
-];
+const NEWS_FEEDS = ["https://hypixel.net/forums/news-and-announcements.4/index.rss", "https://hypixel.net/forums/skyblock-patch-notes.158/index.rss"];
 const STATUS_FEED = "https://status.hypixel.net/history.rss";
 const VERSION_URL = "https://api.hypixel.net/v2/resources/skyblock/skills";
 const FIRE_SALES_URL = "https://api.hypixel.net/v2/skyblock/firesales";
@@ -65,12 +62,22 @@ function formatIn(ms) {
 
 const seenNews = new Set();
 let newsSeeded = false;
+// The feeds date a thread by its last reply, so an old thread someone replied to looked new (a 2016 thread was
+// posted). Thread ids only grow, so a thread counts as new only if its id is above every id seen before.
+let highestThreadId = 0;
+
+/** "https://hypixel.net/threads/some-title.6179435/" -> 6179435 */
+function threadId(link) {
+  const match = /\.(\d+)\/?$/.exec(String(link ?? ""));
+  return match ? Number(match[1]) : null;
+}
 
 async function checkNews() {
   try {
     const feeds = await Promise.all(NEWS_FEEDS.map((url) => parser.parseURL(url)));
     const items = feeds.flatMap((feed) => feed.items ?? []);
     const fresh = [];
+    const knownHighest = highestThreadId;
 
     for (const item of items) {
       const key = item.link || item.title;
@@ -79,8 +86,14 @@ async function checkNews() {
       }
 
       seenNews.add(key);
+      const id = threadId(item.link);
+      if (id !== null) {
+        highestThreadId = Math.max(highestThreadId, id);
+      }
+
       const published = new Date(item.isoDate || item.pubDate).getTime();
-      if (newsSeeded && Number.isFinite(published) && Date.now() - published < MAX_AGE_MS) {
+      const newThread = id === null || id > knownHighest;
+      if (newsSeeded && newThread && Number.isFinite(published) && Date.now() - published < MAX_AGE_MS) {
         fresh.push(`[HYPIXEL UPDATE] ${item.title} | ${item.link}`);
       }
     }
@@ -193,8 +206,7 @@ function saveAnnouncedSales(keys) {
 async function fireSaleLine(sale) {
   const name = await getItemName(sale.item_id);
   const now = Date.now();
-  const when =
-    now < sale.start ? `starts in ${formatIn(sale.start - now)}, ends in ${formatIn(sale.end - now)}` : `ends in ${formatIn(sale.end - now)}`;
+  const when = now < sale.start ? `starts in ${formatIn(sale.start - now)}, ends in ${formatIn(sale.end - now)}` : `ends in ${formatIn(sale.end - now)}`;
 
   return `[FIRE SALE] ${name}: ${Number(sale.amount).toLocaleString("en-US")}x for ${Number(sale.price).toLocaleString("en-US")} Gems | ${when}`;
 }

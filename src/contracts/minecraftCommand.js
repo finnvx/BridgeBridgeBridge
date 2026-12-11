@@ -39,6 +39,7 @@ class minecraftCommand {
 
     const startTime = Date.now();
     const maxExecutionTime = 10000;
+    let retriedOriginal = null;
 
     if (message.length > MAX_MESSAGE_LENGTH) {
       const messages = splitMessage(message, MAX_MESSAGE_LENGTH);
@@ -109,10 +110,14 @@ class minecraftCommand {
 
           // @ts-ignore
           if (error.message === "duplicate-message") {
-            await delay(100);
+            // Resending right away (it was 100 ms) got the bot disconnected by Hypixel once
+            await delay(1500);
             const randomId = generateID(config.minecraft.bot.messageRepeatBypassLength);
             const maxLength = MAX_MESSAGE_LENGTH - randomId.length - 3; // -3 for " - "
-            message = `${message.substring(0, maxLength)} - ${randomId}`;
+            // a second retry replaces the first one's id instead of adding another
+            const base = retriedOriginal ?? message;
+            retriedOriginal = base;
+            message = `${base.substring(0, maxLength)} - ${randomId}`;
             continue;
           }
           throw error;

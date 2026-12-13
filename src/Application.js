@@ -2,6 +2,7 @@ const MinecraftManager = require("./minecraft/MinecraftManager.js");
 const { existsSync, mkdirSync, writeFileSync } = require("fs");
 const DiscordManager = require("./discord/DiscordManager.js");
 const webManager = require("./web/WebsiteManager.js");
+const imageHost = require("./contracts/imageHost.js");
 
 class Application {
   constructor() {
@@ -26,6 +27,7 @@ class Application {
     this.discord.connect();
     this.minecraft.connect();
     this.web.connect();
+    imageHost.start();
   }
 }
 

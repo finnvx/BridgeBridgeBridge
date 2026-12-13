@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const crypto = require("crypto");
+const sharp = require("sharp");
 const config = require("../../config.json");
 
 /**
@@ -17,6 +18,7 @@ const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const ID_LENGTH = 8; // Imgur ids are 5 or 7 long, so the mod can tell them apart
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+const CONVERTED_MAX_SIZE = 320; // longest side of converted animations, keeps GIFs small
 const FILE_PATTERN = /^\/([A-Za-z0-9]{8})\.(png|gif)$/;
 
 let server = null;
@@ -93,6 +95,28 @@ function isPng(buffer) {
   return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 }
 
+function isWebp(buffer) {
+  return buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+}
+
+/**
+ * WebP (Klipy GIFs, some Discord uploads) can't be read by the mod: animated ones become a GIF, still ones a PNG.
+ * Returns { buffer, gif } or null.
+ */
+async function convertWebp(buffer) {
+  sharp.cache(false);
+  sharp.concurrency(1);
+  const meta = await sharp(buffer).metadata();
+  const animated = (meta.pages ?? 1) > 1;
+  const image = sharp(buffer, { animated, limitInputPixels: 50_000_000 }).resize({
+    width: CONVERTED_MAX_SIZE,
+    height: CONVERTED_MAX_SIZE,
+    fit: "inside",
+    withoutEnlargement: true
+  });
+  return animated ? { buffer: await image.gif({ effort: 3, colours: 128 }).toBuffer(), gif: true } : { buffer: await image.png().toBuffer(), gif: false };
+}
+
 function isJpeg(buffer) {
   return buffer[0] === 0xff && buffer[1] === 0xd8;
 }
@@ -132,6 +156,17 @@ async function storeBuffer(buffer, contentType = "") {
     return null;
   }
 
+  if (isWebp(buffer)) {
+    const converted = await convertWebp(buffer).catch((error) => {
+      console.warn(`[imageHost] WebP conversion failed: ${error.message}`);
+      return null;
+    });
+    if (!converted) {
+      return null;
+    }
+    buffer = converted.buffer;
+  }
+
   const gif = isGif(buffer);
   if (!gif && !isPng(buffer) && !isJpeg(buffer)) {
     console.warn(`[imageHost] not a PNG/JPEG/GIF: ${contentType}`);
@@ -144,8 +179,8 @@ async function storeBuffer(buffer, contentType = "") {
 }
 
 /**
- * Where to fetch an attachment from so the mod can decode it: PNG, JPEG and GIF as they are,
- * anything else (WebP, AVIF, ...) converted to PNG by Discord's media proxy.
+ * Where to fetch an attachment from: PNG, JPEG, GIF and WebP (converted here) as they are,
+ * anything else (AVIF, ...) converted to PNG by Discord's media proxy.
  */
 function attachmentSource(attachment) {
   const type = String(attachment.contentType || "").toLowerCase();
@@ -153,7 +188,7 @@ function attachmentSource(attachment) {
     return null;
   }
 
-  if (["image/png", "image/jpeg", "image/gif"].includes(type)) {
+  if (["image/png", "image/jpeg", "image/gif", "image/webp"].includes(type)) {
     return attachment.url;
   }
 
@@ -198,6 +233,12 @@ function gifFromEmbed(embed) {
   const gif = candidates.find((url) => /\.gif(\?|$)/i.test(url));
   if (gif) {
     return gif;
+  }
+
+  // Klipy (Discord's GIF picker) only offers an MP4 and an animated WebP; the WebP gets converted.
+  const webp = [data.thumbnail?.url, data.image?.url].find((url) => url && /^https:\/\/static\.klipy\.com\/.+\.webp(\?|$)/i.test(url));
+  if (webp) {
+    return webp;
   }
 
   // Tenor: media.tenor.com/<id>AAAPo/name.mp4 -> the same GIF is <id>AAAAC/name.gif

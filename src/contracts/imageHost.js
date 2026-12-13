@@ -18,7 +18,7 @@ const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const ID_LENGTH = 8; // Imgur ids are 5 or 7 long, so the mod can tell them apart
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-const CONVERTED_MAX_SIZE = 320; // longest side of converted animations, keeps GIFs small
+const CONVERTED_MAX_SIZE = 400; // longest side of converted animations, keeps GIFs small
 const FILE_PATTERN = /^\/([A-Za-z0-9]{8})\.(png|gif)$/;
 
 let server = null;
@@ -114,7 +114,7 @@ async function convertWebp(buffer) {
     fit: "inside",
     withoutEnlargement: true
   });
-  return animated ? { buffer: await image.gif({ effort: 3, colours: 128 }).toBuffer(), gif: true } : { buffer: await image.png().toBuffer(), gif: false };
+  return animated ? { buffer: await image.gif({ effort: 3, colours: 256 }).toBuffer(), gif: true } : { buffer: await image.png().toBuffer(), gif: false };
 }
 
 function isJpeg(buffer) {

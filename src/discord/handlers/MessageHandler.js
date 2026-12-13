@@ -1,6 +1,7 @@
 const config = require("../../../config.json");
 const { unemojify } = require("node-emoji");
 const verifiedAccountManager = require("../../contracts/verifiedAccountManager.js");
+const imgur = require("../../contracts/imgur.js");
 
 function normalizeCommandCacheKey(command) {
   return String(command || "").trim().toLowerCase();
@@ -48,7 +49,8 @@ class MessageHandler {
         return;
       }
 
-      const content = this.stripDiscordContent(message).trim();
+      const media = await this.uploadMedia(message);
+      const content = this.stripDiscordContent(message, media).trim();
       if (content.length === 0 && message.attachments.size === 0) {
         return;
       }
@@ -168,8 +170,56 @@ class MessageHandler {
     }
   }
 
-  stripDiscordContent(message) {
-    let output = message.content
+  /**
+   * Uploads pictures and GIF links to Imgur, so the valleyPreview mod can show them in-game.
+   * Returns { attachments: Map<attachmentId, code>, links: Map<url, code> }; empty without an Imgur Client-ID.
+   */
+  async uploadMedia(message) {
+    const media = { attachments: new Map(), links: new Map() };
+    if (!imgur.isEnabled()) {
+      return media;
+    }
+
+    const jobs = [];
+    for (const attachment of message.attachments.values()) {
+      const source = imgur.attachmentSource(attachment);
+      if (source) {
+        jobs.push(imgur.uploadToImgur(source).then((code) => code && media.attachments.set(attachment.id, code)));
+      }
+    }
+
+    // GIFs picked in Discord arrive as a link; Discord adds the embed with the GIF file a moment later.
+    const links = message.content.match(/https?:\/\/\S+/g) ?? [];
+    if (links.length > 0) {
+      let embeds = message.embeds;
+      if (embeds.length === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        embeds = (await message.fetch().catch(() => message)).embeds;
+      }
+
+      for (const embed of embeds) {
+        const link = links.find((url) => url === embed.url) ?? (links.length === 1 ? links[0] : null);
+        const gif = imgur.gifFromEmbed(embed);
+        if (link && gif && !media.links.has(link)) {
+          media.links.set(link, null);
+          jobs.push(imgur.uploadToImgur(gif).then((code) => code && media.links.set(link, code)));
+        }
+      }
+    }
+
+    await Promise.all(jobs.map((job) => job.catch((error) => console.warn(`[imgur] ${error.message}`))));
+    return media;
+  }
+
+  stripDiscordContent(message, media = { attachments: new Map(), links: new Map() }) {
+    let content = message.content;
+    for (const [link, code] of media.links) {
+      if (code) {
+        content = content.replace(link, code);
+      }
+    }
+
+    let output = content
       .split("\n")
       .map((part) => {
         part = part.trim();
@@ -218,6 +268,10 @@ class MessageHandler {
     if (message.attachments.size > 0) {
       const attachments = [...message.attachments.values()]
         .map((attachment) => {
+          if (media.attachments.has(attachment.id)) {
+            return media.attachments.get(attachment.id);
+          }
+
           const dot = attachment.name.lastIndexOf(".");
           const clean = (dot !== -1 ? attachment.name.slice(0, dot) : attachment.name).replace(/\./g, "_");
           return `[${clean}]`;

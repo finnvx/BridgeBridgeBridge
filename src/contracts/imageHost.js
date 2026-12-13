@@ -14,7 +14,7 @@ const settings = { enabled: true, port: 8080, ...(config.discord?.imageHost ?? {
 const DIR = path.join(__dirname, "../../data/images");
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const ID_LENGTH = 8; // Imgur ids are 5 or 7 long, so the mod can tell them apart
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 const FILE_PATTERN = /^\/([A-Za-z0-9]{8})\.(png|gif)$/;
@@ -114,16 +114,19 @@ async function store(url) {
 
   const length = Number(response.headers.get("content-length") || 0);
   if (length > MAX_FILE_BYTES) {
+    console.warn(`[imageHost] too large: ${Math.round(length / 1024 / 1024)} MB`);
     return null;
   }
 
   const buffer = Buffer.from(await response.arrayBuffer());
   if (buffer.length > MAX_FILE_BYTES) {
+    console.warn(`[imageHost] too large: ${Math.round(buffer.length / 1024 / 1024)} MB`);
     return null;
   }
 
   const gif = isGif(buffer);
   if (!gif && !isPng(buffer) && !isJpeg(buffer)) {
+    console.warn(`[imageHost] not a PNG/JPEG/GIF: ${response.headers.get("content-type")}`);
     return null;
   }
 
@@ -151,10 +154,38 @@ function attachmentSource(attachment) {
   return proxied.toString();
 }
 
-/** GIF file behind a GIF link (Tenor, or any embed that points at a .gif), or null. */
+/** The animated GIF for a Giphy page or media link ("giphy_s.gif" is only a still frame), or null. */
+function giphyGif(url) {
+  const match = /^https?:\/\/(?:[\w-]+\.)?giphy\.com\/(?:gifs\/(?:[\w-]+-)?|media\/(?:v1\.[^/]+\/)?|embed\/)([A-Za-z0-9]{8,})/i.exec(url);
+  return match ? `https://i.giphy.com/media/${match[1]}/giphy.gif` : null;
+}
+
+/** A link that is itself a picture we can use right away (direct .gif/.png/.jpg links, Giphy), or null. */
+function directImage(url) {
+  const giphy = giphyGif(url);
+  if (giphy) {
+    return giphy;
+  }
+
+  // Discord's own links only work with the signature from the embed, so those wait for it.
+  if (/^https:\/\/(cdn|media)\.discordapp\.(com|net)\//i.test(url)) {
+    return null;
+  }
+
+  return /^https:\/\/[^\s]+\.(gif|png|jpe?g)(\?\S*)?$/i.test(url) ? url : null;
+}
+
+/** GIF file behind a GIF link (Tenor, Giphy, or any embed that points at a .gif), or null. */
 function gifFromEmbed(embed) {
   const data = embed.data ?? embed;
   const candidates = [data.image?.url, data.thumbnail?.url, data.video?.url, data.url].filter(Boolean);
+
+  for (const url of candidates) {
+    const giphy = giphyGif(url);
+    if (giphy) {
+      return giphy;
+    }
+  }
 
   const gif = candidates.find((url) => /\.gif(\?|$)/i.test(url));
   if (gif) {
@@ -170,4 +201,4 @@ function gifFromEmbed(embed) {
   return null;
 }
 
-module.exports = { start, store, attachmentSource, gifFromEmbed, isEnabled: () => isEnabled() && server !== null };
+module.exports = { start, store, attachmentSource, gifFromEmbed, directImage, isEnabled: () => isEnabled() && server !== null };

@@ -188,17 +188,28 @@ class MessageHandler {
       }
     }
 
-    // GIFs picked in Discord arrive as a link; Discord adds the embed with the GIF file a moment later.
     const links = message.content.match(/https?:\/\/\S+/g) ?? [];
-    if (links.length > 0) {
+
+    // Direct picture links (and Giphy) work without waiting for Discord's embed.
+    for (const link of links) {
+      const image = imageHost.directImage(link);
+      if (image && !media.links.has(link)) {
+        media.links.set(link, null);
+        jobs.push(imageHost.store(image).then((code) => code && media.links.set(link, code)));
+      }
+    }
+
+    // Other GIF links (Tenor): Discord adds the embed with the GIF file a few seconds later.
+    const open = links.filter((link) => !media.links.has(link));
+    if (open.length > 0) {
       let embeds = message.embeds;
-      if (embeds.length === 0) {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        embeds = (await message.fetch().catch(() => message)).embeds;
+      for (let tries = 0; embeds.length === 0 && tries < 5; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        embeds = (await message.fetch(true).catch(() => message)).embeds;
       }
 
       for (const embed of embeds) {
-        const link = links.find((url) => url === embed.url) ?? (links.length === 1 ? links[0] : null);
+        const link = open.find((url) => url === embed.url) ?? (open.length === 1 ? open[0] : null);
         const gif = imageHost.gifFromEmbed(embed);
         if (link && gif && !media.links.has(link)) {
           media.links.set(link, null);

@@ -44,6 +44,7 @@ class ArmorCommand extends minecraftCommand {
         return this.send(`${username} has no armor equipped.`);
       }
 
+      const codes = [];
       for (const piece of Object.values(inventoryData)) {
         if (piece?.tag?.display?.Name === undefined || piece?.tag?.display?.Lore === undefined) {
           continue;
@@ -58,10 +59,11 @@ class ArmorCommand extends minecraftCommand {
           continue;
         }
 
-        await uploadImage(renderedItem);
+        const code = await uploadImage(renderedItem);
+        if (code) codes.push(code);
       }
 
-      this.send(`${username}'s armor has been rendered, check Discord for the images.`);
+      this.send(codes.length > 0 ? `${username}'s armor: ${codes.join(" ")}` : `${username}'s armor has been rendered, check Discord for the images.`);
     } catch (error) {
       this.send(`[ERROR] ${error}`);
     }

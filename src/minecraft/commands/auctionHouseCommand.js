@@ -58,6 +58,7 @@ class AuctionHouseCommand extends minecraftCommand {
         return this.send("This player has no active auctions.");
       }
 
+      const codes = [];
       for (const auction of activeAuctions) {
         const lore = auction.item_lore.split("\n");
         lore.push("§8§m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯", `§7Seller: ${getRank(playerData)} ${playerData.displayname}`);
@@ -98,10 +99,12 @@ class AuctionHouseCommand extends minecraftCommand {
           return;
         }
 
-        await uploadImage(renderedItem);
+        const code = await uploadImage(renderedItem);
+        if (code) codes.push(code);
       }
 
-      this.send(`${player}'s Active Auctions: Check Discord Bridge for image. (Hypixel banned Imgur links from the chat)`);
+      // Chat lines are limited to 256 characters, so at most 10 pictures in-game.
+      this.send(codes.length > 0 ? `${player}'s Active Auctions: ${codes.slice(0, 10).join(" ")}` : `${player}'s Active Auctions: Check Discord Bridge for image. (Hypixel banned Imgur links from the chat)`);
     } catch (error) {
       console.log(error);
       this.send(`[ERROR] ${error}`);

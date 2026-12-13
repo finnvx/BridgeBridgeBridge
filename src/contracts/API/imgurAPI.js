@@ -1,4 +1,5 @@
 const config = require("../../../config.json");
+const imageHost = require("../imageHost.js");
 // const { ImgurClient } = require("imgur");
 
 // const imgurClient = new ImgurClient({
@@ -6,8 +7,9 @@ const config = require("../../../config.json");
 // });
 
 /**
- * Uploads image to Discord channel
+ * Uploads image to Discord channel and keeps it on the image server for the valleyPreview mod.
  * @param {Buffer<ArrayBufferLike>} image
+ * @returns {Promise<string|null>} the chat code ("[Image Ab3dEf9h]") for in-game, or null
  */
 async function uploadImage(image) {
   // const response = await imgurClient.upload({
@@ -17,6 +19,8 @@ async function uploadImage(image) {
   //    throw "An error occured while uploading the image. Please try again later.";
   // }
   // return response;
+
+  const code = await imageHost.storeBuffer(Buffer.from(image)).catch(() => null);
 
   try {
     /** @type {import('discord.js').Client} */
@@ -29,6 +33,8 @@ async function uploadImage(image) {
   } catch (error) {
     console.log(error);
   }
+
+  return code;
 }
 
 module.exports = { uploadImage };

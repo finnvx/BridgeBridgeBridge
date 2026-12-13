@@ -31,9 +31,9 @@ class RabbitCommand extends minecraftCommand {
       }
 
       const buffer = await get(data.url, { responseType: "arraybuffer" });
-      await uploadImage(buffer.data);
+      const code = await uploadImage(buffer.data);
 
-      this.send("Rabbit image uploaded to Discord channel.");
+      this.send(code ? `Rabbit: ${code}` : "Rabbit image uploaded to Discord channel.");
     } catch (error) {
       this.send(`[ERROR] ${error ?? "Something went wrong.."}`);
     }

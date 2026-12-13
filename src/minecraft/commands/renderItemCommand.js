@@ -66,9 +66,9 @@ class RenderCommand extends minecraftCommand {
         return this.send(`Item at slot ${itemNumber} is not renderable.`);
       }
 
-      await uploadImage(renderedItem);
+      const code = await uploadImage(renderedItem);
 
-      this.send(`${username}'s item at slot ${itemNumber} can be found in Discord Channel.`);
+      this.send(code ? `${username}'s item at slot ${itemNumber}: ${code}` : `${username}'s item at slot ${itemNumber} can be found in Discord Channel.`);
     } catch (error) {
       console.error(error);
       this.send(`[ERROR] ${error}`);

@@ -31,9 +31,9 @@ class DinosaurCommand extends minecraftCommand {
       }
 
       const buffer = await get(data.url, { responseType: "arraybuffer" });
-      await uploadImage(buffer.data);
+      const code = await uploadImage(buffer.data);
 
-      this.send("Dinosaur image uploaded to Discord channel.");
+      this.send(code ? `Dinosaur: ${code}` : "Dinosaur image uploaded to Discord channel.");
     } catch (error) {
       this.send(`[ERROR] ${error}`);
     }

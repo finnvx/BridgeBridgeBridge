@@ -31,9 +31,9 @@ class RaccoonCommand extends minecraftCommand {
       }
 
       const buffer = await get(data.url, { responseType: "arraybuffer" });
-      await uploadImage(buffer.data);
+      const code = await uploadImage(buffer.data);
 
-      this.send("Raccoon image uploaded to Discord channel.");
+      this.send(code ? `Raccoon: ${code}` : "Raccoon image uploaded to Discord channel.");
     } catch (error) {
       this.send(`[ERROR] ${error ?? "Something went wrong.."}`);
     }

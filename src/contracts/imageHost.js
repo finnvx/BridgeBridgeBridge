@@ -118,7 +118,15 @@ async function store(url) {
     return null;
   }
 
-  const buffer = Buffer.from(await response.arrayBuffer());
+  return storeBuffer(Buffer.from(await response.arrayBuffer()), response.headers.get("content-type"));
+}
+
+/** Keeps a picture the bot made itself (item renders etc.). Returns the chat code or null. */
+async function storeBuffer(buffer, contentType = "") {
+  if (!isEnabled() || !server || !buffer) {
+    return null;
+  }
+
   if (buffer.length > MAX_FILE_BYTES) {
     console.warn(`[imageHost] too large: ${Math.round(buffer.length / 1024 / 1024)} MB`);
     return null;
@@ -126,7 +134,7 @@ async function store(url) {
 
   const gif = isGif(buffer);
   if (!gif && !isPng(buffer) && !isJpeg(buffer)) {
-    console.warn(`[imageHost] not a PNG/JPEG/GIF: ${response.headers.get("content-type")}`);
+    console.warn(`[imageHost] not a PNG/JPEG/GIF: ${contentType}`);
     return null;
   }
 
@@ -201,4 +209,4 @@ function gifFromEmbed(embed) {
   return null;
 }
 
-module.exports = { start, store, attachmentSource, gifFromEmbed, directImage, isEnabled: () => isEnabled() && server !== null };
+module.exports = { start, store, storeBuffer, attachmentSource, gifFromEmbed, directImage, isEnabled: () => isEnabled() && server !== null };

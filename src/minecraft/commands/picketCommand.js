@@ -31,9 +31,9 @@ class PicketCommand extends minecraftCommand {
       }
 
       const buffer = await get(data.url, { responseType: "arraybuffer" });
-      await uploadImage(buffer.data);
+      const code = await uploadImage(buffer.data);
 
-      this.send("Picket image uploaded to Discord channel.");
+      this.send(code ? `Picket: ${code}` : "Picket image uploaded to Discord channel.");
     } catch (error) {
       this.send(`[ERROR] ${error ?? "Something went wrong.."}`);
     }

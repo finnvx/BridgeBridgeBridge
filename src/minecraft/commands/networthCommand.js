@@ -37,7 +37,9 @@ class NetWorthCommand extends minecraftCommand {
       const nonCosmeticNetworthData = await networthManager.getNonCosmeticNetworth({ onlyNetworth: true });
 
       if (networthData.noInventory === true) {
-        return this.send(`${username} has an Inventory API off!`);
+        // pets are visible even with the inventory API off
+        const pets = networthData.types?.pets?.total ?? 0;
+        return this.send(`${username} has an Inventory API off!${pets > 0 ? ` | Pets Networth: ${formatNumber(pets)}` : ""}`);
       }
 
       const networth = formatNumber(networthData.networth);
